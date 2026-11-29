@@ -3,5 +3,9 @@
 version = 4
 
 [[package]]
-name = "bazaar-sewa"
+name = "api"
+version = "0.1.0"
+
+[[package]]
+name = "domain"
 version = "0.1.0"
