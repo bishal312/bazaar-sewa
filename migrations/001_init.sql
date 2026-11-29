@@ -56,5 +56,70 @@ CREATE TABLE listings (
     CONSTRAINT chk_kind_attributes CHECK (
         (kind = 'used_item' AND condition IS NOT NULL) OR
         (kind = 'service' AND service_mode IS NOT NULL)
-    )
+    ),
 );
+
+CREATE INDEX idx_listing_active_feed
+    ON listings (is_featured DESC, created_at DESC)
+    WHERE status = 'active';
+
+CREATE INDEX idx_listings_category_status
+    ON listings (category_slug, status, created_at DESC);
+
+CREATE INDEX idx_listings_seller
+    ON listings (seller_id, created_at DESC);
+
+CREATE INDEX idx_listings_location_gist
+    ON listings USING GIST (location);
+
+CREATE TABLE conversations (
+    id UUID PRIMARY KEY DEFAULT REFERENCES listings(id) ON DELETE CASCADE,
+    listing_id UUID NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
+    buyer_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    seller_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    last_message_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    buyer_unread_count INTEGER NOT NULL DEFAULT 0 CHECK (buyer_unread_count >= 0),
+    seller_unread_count INTEGER NOT NULL DEFAULT 0 CHECK (seller_unread_count >= 0),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    CONSTRAINT uq_conversation_listing_buyer UNIQUE (listing_id, buyer_id),
+    CONSTRAINT chk_distinct_participants CHECK (buyer_id <> seller_id),
+);
+
+CREATE TABLE messages (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    conversation_id UUID NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+    sender_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    msg_type message_type NOT NULL DEFAULT 'text',
+    body TEXT NOT NULL,
+    offer_amount_minor BIGINT CHECK (offer_amount_minor IS NULL OR offer_amount_minor >= 0),
+    offer_status offer_status,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+);
+
+CREATE INDEX idx_messages_conversation_time
+    ON messages (conversation_id, created_at DESC);
+
+CREATE TABLE phone_reveal_logs (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    listing_id UUID NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
+    viewer_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    seller_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    ip_hash VARCHAR(128) NOT NULL,
+    revealed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+);
+
+CREATE INDEX idx_phone_reveals_viewer_time
+    ON phone_reveal_logs (viewer_id, revealed_at DESC);
+
+CREATE TABLE abuse_reports (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    reporter_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    target_type report_target_type NOT NULL,
+    target_id UUID NOT NULL,
+    reason VARCHAR(80) NOT NULL,
+    details TEXT,
+    status report_status NOT NULL DEFAULT 'open',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
