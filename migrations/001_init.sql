@@ -120,6 +120,6 @@ CREATE TABLE abuse_reports (
     reason VARCHAR(80) NOT NULL,
     details TEXT,
     status report_status NOT NULL DEFAULT 'open',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 );
 
