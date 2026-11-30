@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-#[derive(Debug, CLone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Descrialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct MoneyMinor(pub i64);
 
 #[derive(Debug, Error)]

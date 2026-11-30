@@ -4,7 +4,7 @@ use uuid::Uuid;
 
 macro_rules! define_id {
     ($name:ident) => {
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Descrialize, Type)]
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Type)]
         #[sqlx(transparent)]
         pub struct $name(pub Uuid);
 
@@ -23,6 +23,6 @@ macro_rules! define_id {
 }
 
 define_id!(UserId);
-define_id!(Listingid);
+define_id!(ListingId);
 define_id!(ConversationId);
 define_id!(MessageId);
