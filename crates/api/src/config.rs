@@ -31,8 +31,8 @@ impl AppConfig {
 
         let max_db_connections: u32 = match env::var("MAX_DB_CONNECTIONS") {
             Ok(val) => val
-                .parse()
-                .map_err(|_| ConfigError::InvalidPoolSize(val))?,
+                .parse::<u32>()
+                .map_err(|_| ConfigError::InvalidPoolSize(val.clone()))?,
 
             Err(_) => 20,
         };
