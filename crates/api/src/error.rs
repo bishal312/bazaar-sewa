@@ -2,6 +2,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use domain::listing::ListingValidationError;
+use domain::money::MoneyError;
 use serde::Serialize;
 use thiserror::Error;
 
@@ -27,7 +28,7 @@ impl From<ListingValidationError> for ApiError {
 
 impl From<MoneyError> for ApiError {
     fn from(err: MoneyError) -> Self {
-        Self::Validataion(err.to_string())
+        Self::Validation(err.to_string())
     }
 }
 
@@ -40,13 +41,14 @@ struct ErrorBody {
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let (status, code, message) = match &self {
-            ApiError::Validataion(msg) => {
+            ApiError::Validation(msg) => {
                 (StatusCode::BAD_REQUEST, "VALIDATION_ERROR", msg.clone())
             }
 
             ApiError::Unauthorized => (
                 StatusCode::UNAUTHORIZED,
                 "UNAUTHORIZED",
+                "Authentication required".to_string(),
             ),
             ApiError::Forbidden => (
                 StatusCode::FORBIDDEN,
