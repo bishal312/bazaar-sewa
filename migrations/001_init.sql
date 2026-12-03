@@ -2,7 +2,7 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS "postgis";
 
 CREATE TYPE user_status AS ENUM ('active', 'shadowbanned', 'suspended');
-CREATE TYPE listing_kind AS ENUM ('user_item', 'service');
+CREATE TYPE listing_kind AS ENUM ('used_item', 'service');
 CREATE TYPE item_condition AS ENUM ('brand_new', 'like_new', 'good', 'fair');
 CREATE TYPE service_mode AS ENUM ('in_person', 'remote', 'at_provider');
 CREATE TYPE listing_status AS ENUM ('draft', 'pending_review', 'active', 'sold', 'expired', 'rejected');
@@ -23,7 +23,7 @@ CREATE TABLE users (
     show_phone_publicly BOOLEAN NOT NULL DEFAULT FALSE,
     status user_status NOT NULL DEFAULT 'active',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE listings (
@@ -56,7 +56,7 @@ CREATE TABLE listings (
     CONSTRAINT chk_kind_attributes CHECK (
         (kind = 'used_item' AND condition IS NOT NULL) OR
         (kind = 'service' AND service_mode IS NOT NULL)
-    ),
+    )
 );
 
 CREATE INDEX idx_listing_active_feed
@@ -73,7 +73,7 @@ CREATE INDEX idx_listings_location_gist
     ON listings USING GIST (location);
 
 CREATE TABLE conversations (
-    id UUID PRIMARY KEY DEFAULT REFERENCES listings(id) ON DELETE CASCADE,
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     listing_id UUID NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
     buyer_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     seller_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -83,7 +83,7 @@ CREATE TABLE conversations (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
     CONSTRAINT uq_conversation_listing_buyer UNIQUE (listing_id, buyer_id),
-    CONSTRAINT chk_distinct_participants CHECK (buyer_id <> seller_id),
+    CONSTRAINT chk_distinct_participants CHECK (buyer_id <> seller_id)
 );
 
 CREATE TABLE messages (
@@ -94,7 +94,7 @@ CREATE TABLE messages (
     body TEXT NOT NULL,
     offer_amount_minor BIGINT CHECK (offer_amount_minor IS NULL OR offer_amount_minor >= 0),
     offer_status offer_status,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX idx_messages_conversation_time
@@ -106,7 +106,7 @@ CREATE TABLE phone_reveal_logs (
     viewer_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     seller_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     ip_hash VARCHAR(128) NOT NULL,
-    revealed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    revealed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX idx_phone_reveals_viewer_time
@@ -120,6 +120,5 @@ CREATE TABLE abuse_reports (
     reason VARCHAR(80) NOT NULL,
     details TEXT,
     status report_status NOT NULL DEFAULT 'open',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-
