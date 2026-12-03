@@ -62,6 +62,7 @@ struct ListingRow {
     is_negotiable: bool,
     condition: Option<ItemCondition>,
     service_mode: Option<ServiceMode>,
+    service_area_km: Option<i32>,
     city: String,
     status: ListingStatus,
     expires_at: DateTime<Utc>,
@@ -134,7 +135,7 @@ pub async fn create_listing(
         .title
         .to_ascii_lowercase()
         .chars()
-        .map(|c| if c.is_ascii_aplphanumeric() { c } else { '-' })
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
         .collect();
     
     let slug = format!("{}-{}", slug_base.trim_matches('-'), &id.to_string()[..8]);
@@ -240,6 +241,6 @@ pub async fn list_listings(
     }
     .map_err(|e| ApiError::Internal(e.into()))?;
 
-    let items = row.into_iter().map(ListingResponse::from).collect();
+    let items = rows.into_iter().map(ListingResponse::from).collect();
     Ok(Json(items))
 }
