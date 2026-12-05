@@ -1,15 +1,15 @@
 use crate::error::ApiError;
-use axum::extract::{Query, State};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::Json;
 use chrono::{DateTime, Duration, Utc};
 use domain::ids::{ListingId, UserId};
 use domain::listing::{
-    validate_new_listing, ItemCondition, ListingKind, ListingStatus, ServiceMode,
+    can_transition_status, validate_new_listing, ItemCondition, ListingKind, ListingStatus, ServiceMode,
 };
 use domain::money::{CurrencyCode, MoneyMinor};
 use serde::{Deserialize, Serialize};
-use sqlx::{FromRow, PgPool};
+use sqlx::{FromRow, PgPool, Postgres, QueryBuilder};
 use uuid::Uuid;
 
 #[derive(Debug, Deserialize)]
@@ -30,6 +30,11 @@ pub struct CreateListingRequest {
     pub longitude: f64,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct MarkSoldRequest {
+    pub seller_id: Uuid,
+}
+
 #[derive(Debug, Serialize)]
 pub struct ListingResponse {
     pub id: ListingId,
@@ -46,6 +51,7 @@ pub struct ListingResponse {
     pub service_area_km: Option<i32>,
     pub city: String,
     pub status: ListingStatus,
+    pub views_count: i64,
     pub expires_at: DateTime<Utc>,
 }
 
@@ -65,6 +71,7 @@ struct ListingRow {
     service_area_km: Option<i32>,
     city: String,
     status: ListingStatus,
+    views_count: i64,
     expires_at: DateTime<Utc>,
 }
 
@@ -85,6 +92,7 @@ impl From<ListingRow> for ListingResponse {
             service_area_km: row.service_area_km,
             city: row.city,
             status: row.status,
+            views_count: row.views_count,
             expires_at: row.expires_at,
         }
     }
@@ -93,6 +101,10 @@ impl From<ListingRow> for ListingResponse {
 #[derive(Debug, Deserialize)]
 pub struct ListListingsQuery {
     pub category: Option<String>,
+    pub q: Option<String>,
+    pub lat: Option<f64>,
+    pub lng: Option<f64>,
+    pub radius_km: Option<f64>,
     pub limit: Option<i64>,
 }
 
