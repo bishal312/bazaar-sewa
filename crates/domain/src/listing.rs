@@ -8,7 +8,7 @@ use thiserror::Error;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[sqlx(type_name = "listing_kind", rename_all = "snake_case")]
 pub enum ListingKind {
-    UserdItem,
+    UsedItem,
     Service,
 }
 

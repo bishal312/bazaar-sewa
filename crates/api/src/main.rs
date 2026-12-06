@@ -1,5 +1,6 @@
 mod config;
 mod error;
+mod routes;
 
 use anyhow::Context;
 use axum::extract::State;
@@ -13,6 +14,7 @@ use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
+use routes::listings::{create_listing, get_listing, list_listings, mark_listing_sold};
 
 #[derive(Clone)]
 struct AppState {
