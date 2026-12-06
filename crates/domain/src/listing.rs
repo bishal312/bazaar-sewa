@@ -101,7 +101,7 @@ pub fn validate_new_listing(
     }
 
     match kind {
-        ListingKind::UserdItem => {
+        ListingKind::UsedItem => {
             if condition.is_none() || service_mode.is_some() {
                 return Err(ListingValidationError::MissingCondition);
             }

@@ -5,7 +5,7 @@ mod routes;
 use anyhow::Context;
 use axum::extract::State;
 use axum::http::StatusCode;
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use config::AppConfig;
 use error::ApiError;
@@ -15,11 +15,6 @@ use sqlx::PgPool;
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
 use routes::listings::{create_listing, get_listing, list_listings, mark_listing_sold};
-
-#[derive(Clone)]
-struct AppState {
-    db: PgPool,
-}
 
 #[derive(Serialize)]
 struct HealthResponse {
@@ -41,11 +36,12 @@ async fn main() -> anyhow::Result<()> {
         .await
         .context("failed to connect to PostgresSQL")?;
 
-    let state = AppState { db };
-
     let app = Router::new()
         .route("/health", get(healt_check))
-        .with_state(state);
+        .route("/listings", get(list_listings).post(create_listing))
+        .route("/listings", get(get_listing))
+        .route("/listings/{id}/mark-sold", post(mark_listing_sold))
+        .with_state(db);
 
     let listener = TcpListener::bind(cfg.bind_addr)
         .await
@@ -61,9 +57,9 @@ async fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-async fn healt_check(State(state): State<AppState>) -> Result<(StatusCode, Json<HealthResponse>), ApiError> {
+async fn healt_check(State(db): State<PgPool>) -> Result<(StatusCode, Json<HealthResponse>), ApiError> {
     sqlx::query_scalar::<_, i32>("SELECT 1")
-        .fetch_one(&state.db)
+        .fetch_one(&db)
         .await
         .map_err(|e| ApiError::Internal(e.into()))?;
 
