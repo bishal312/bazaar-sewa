@@ -200,3 +200,105 @@ pub async fn list_conversations(
 
     Ok(Json(rows.into_iter().map(ConversationResponse::from).collect()))
 }
+
+pub async fn send_message(
+    State(db): State<PgPool>,
+    headers: HeaderMap,
+    Path(conversation_id): Path<Uuid>,
+    Json(payload): Json<SendMessageRequest>,
+) -> Result<(StatusCode, Json<MessageResponse>), ApiError> {
+    let sender_id = extract_caller_id(&headers)?;
+    let msg_type = payload.msg_type.unwrap_or(MessageType::Text);
+    let body = payload.body.to_string();
+
+    if body.is_empty() || body.chars().count() > 2000 {
+        return Err(ApiError::Validation(
+            "message body must be between 1 and 2000 characters".to_string(),
+        ));
+    }
+
+    let (offer_amount_minor, offer_status) = match msg_type {
+        MessageType::Offer => {
+            let amt = payload
+                .offer_amount_minor
+                .ok_or_else(|| ApiError::Validation("offer_amount_minor is required for offer message".to_string()))?;
+            let validated = MoneyMinor::try_from_minor(amt)?;
+            (Some(validated.0), Some(OfferStatus::Pending))
+        }
+
+        _=> {
+            if payload.offer_amount_minor.is_some() {
+                return Err(ApiError::Validation(
+                    "offer_amount_minor is only allowed when msg_type is 'offer'".to_string(),
+                ));
+            }
+            (None, None)
+        }
+    };
+
+    let mut tx = db.begin().await.map_err(|e| ApiError::Internal(e.into()))?;
+
+    let conv = sqlx::query_as::<_, ConversationRow>(
+        r#"
+        SELECT
+            id, listing_id, buyer_id, seller_id,
+            last_message_at, buyer_unread_count, seller_unread_count
+        FROM conversations
+        WHERE id = $1
+        FOR UPDATE
+        "#,
+    )
+    .bind(conversation_id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|e| ApiError::Internal(e.into()))?
+    .ok_or(ApiError::NotFound)?;
+
+    if conv.buyer_id != sender_id && conv.seller_id != sender_id {
+        return Err(ApiError::Forbidden);
+    }
+
+    let msg_id = Uuid::new_v4();
+    let msg = sqlx::query_as::<_, MessageRow>(
+        r#"
+        INSERT INTO messages (
+            id, conversation_id, sender_id, msg_type, body, offer_amount_minor, offer_status
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7)
+        RETURNING
+            id, conversation_id, sender_id, msg_type, body,
+            offer_amount_minor, offer_status, created_at
+        "#,
+    )
+    .bind(msg_id)
+    .bind(conversation_id)
+    .bind(sender_id)
+    .bind(msg_type)
+    .bind(&body)
+    .bind(offer_amount_minor)
+    .bind(offer_status)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(|e| ApiError::Internal(e.into()))?;
+
+    let is_buyer = conv.buyer_id == sender_id;
+    sqlx::query(
+        r#"
+        UPDATE conversations
+        SET
+            last_message_at = $2,
+            seller_unread_count = CASE WHEN $3 THEN seller_unread_count + 1 ELSE seller_unread_count END,
+            buyer_unread_count  = CASE WHEN NOT $3 THEN buyer_unread_count + 1 ELSE buyer_unread_count END
+        WHERE id = $1
+        "#,
+    )
+    .bind(conversation_id)
+    .bind(msg.created_at)
+    .bind(is_buyer)
+    .execute(&mut *tx)
+    .await
+    .map_err(|e| ApiError::Internal(e.into()))?;
+
+    tx.commit().await.map_err(|e| ApiError::Internal(e.into()))?;
+    Ok((StatusCode::CREATED, Json(MessageResponse::from(msg))))
+}
