@@ -15,6 +15,7 @@ use sqlx::PgPool;
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
 use routes::listings::{create_listing, get_listing, list_listings, mark_listing_sold};
+use dotenvy;
 
 #[derive(Serialize)]
 struct HealthResponse {
@@ -24,6 +25,7 @@ struct HealthResponse {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    dotenvy::dotenv().ok();
     tracing_subscriber::fmt()
         .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")))
         .json()

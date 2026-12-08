@@ -302,3 +302,51 @@ pub async fn send_message(
     tx.commit().await.map_err(|e| ApiError::Internal(e.into()))?;
     Ok((StatusCode::CREATED, Json(MessageResponse::from(msg))))
 }
+
+pub async fn list_messages(
+    State(db): State<PgPool>,
+    headers: HeaderMap,
+    Path(conversation_id): Path<Uuid>,
+    Query(query): Query<ListMessagesQuery>,
+) -> Result<Json<Vec<MessageResponse>>, ApiError> {
+    let caller_id = extract_caller_id(&headers)?;
+    let limit = query.limit.unwrap_or(50).clamp(1, 200);
+
+    let conv = sqlx::query_as::<_, ConversationRow>(
+        r#"
+        SELECT
+            id, listing_id, buyer_id, seller_id,
+            last_message_at, buyer_unread_count, seller_unread_count
+        FROM conversations
+        WHERE id = $1
+        "#,
+    )
+    .bind(conversation_id)
+    .fetch_optional(&db)
+    .await
+    .map_err(|e| ApiError::Internal(e.into()))?
+    .ok_or(ApiError::NotFound)?;
+
+    if conv.buyer_id != caller_id && conv.seller_id != caller_id {
+        return Err(ApiError::Forbidden);
+    }
+    
+    let rows = sqlx::query_as::<_, MessageRow>(
+        r#"
+        SELECT
+            id, conversation_id, sender_id, msg_type, body,
+            offer_amount_minor, offer_status, created_at
+        FROM messages
+        WHERE conversation_id = $1
+        ORDER BY created_at DESC
+        LIMIT $2
+        "#,
+    )
+    .bind(conversation_id)
+    .bind(limit)
+    .fetch_all(&db)
+    .await
+    .map_err(|e| ApiError::Internal(e.into()))?;
+
+    Ok(Json(rows.into_iter().map(MessageResponse::from).collect()))
+}
